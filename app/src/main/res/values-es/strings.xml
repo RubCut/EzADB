@@ -462,4 +462,6 @@
     <string name="app_names_loading">Cargando nombres de aplicaciones…</string>
     <string name="app_names_fallback">Este dispositivo bloquea el asistente de nombres, por lo que se muestran los paquetes. Los nombres aparecerán cuando se conozcan.</string>
     <string name="file_binary_hint">No hay visor integrado para este tipo de archivo. Descárgalo para abrirlo con otra aplicación.</string>
+    <string name="terminal_pty_fallback">Terminal interactivo no disponible (%1$s); se usa un shell simple</string>
+    <string name="terminal_command_fallback">Shell en streaming no disponible (%1$s); cada comando se ejecuta por separado</string>
 </resources>

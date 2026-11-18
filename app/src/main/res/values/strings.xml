@@ -462,4 +462,6 @@
     <string name="app_names_loading">Loading app names…</string>
     <string name="app_names_fallback">This device blocks the name helper, so package names are shown. Names appear once they are known.</string>
     <string name="file_binary_hint">No built-in viewer for this file type. Download it to open with another app.</string>
+    <string name="terminal_pty_fallback">Interactive PTY unavailable (%1$s); using a plain shell</string>
+    <string name="terminal_command_fallback">Streaming shell unavailable (%1$s); each command runs separately</string>
 </resources>

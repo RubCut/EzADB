@@ -462,4 +462,6 @@
     <string name="app_names_loading">Chargement des noms d\'applications…</string>
     <string name="app_names_fallback">Cet appareil bloque l\'assistant de noms, les paquets sont donc affichés. Les noms apparaîtront dès qu\'ils seront connus.</string>
     <string name="file_binary_hint">Aucune visionneuse intégrée pour ce type de fichier. Téléchargez-le pour l\'ouvrir avec une autre application.</string>
+    <string name="terminal_pty_fallback">Terminal interactif indisponible (%1$s) ; utilisation d\'un shell simple</string>
+    <string name="terminal_command_fallback">Shell en flux indisponible (%1$s) ; chaque commande est exécutée séparément</string>
 </resources>

@@ -462,4 +462,6 @@
     <string name="app_names_loading">Загрузка названий приложений…</string>
     <string name="app_names_fallback">Устройство блокирует помощник имён, поэтому показаны имена пакетов. Названия появятся, как только станут известны.</string>
     <string name="file_binary_hint">Для этого типа файла нет встроенного просмотрщика. Скачайте его, чтобы открыть другим приложением.</string>
+    <string name="terminal_pty_fallback">Интерактивный терминал недоступен (%1$s), используется обычная оболочка</string>
+    <string name="terminal_command_fallback">Потоковая оболочка недоступна (%1$s); команды выполняются по одной</string>
 </resources>

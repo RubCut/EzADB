@@ -462,4 +462,6 @@
     <string name="app_names_loading">正在加载应用名称…</string>
     <string name="app_names_fallback">该设备阻止了名称助手，因此显示包名。名称在获取后会显示。</string>
     <string name="file_binary_hint">此文件类型没有内置查看器。请下载后用其他应用打开。</string>
+    <string name="terminal_pty_fallback">交互式终端不可用（%1$s），改用普通 Shell</string>
+    <string name="terminal_command_fallback">流式 Shell 不可用（%1$s），每条命令单独执行</string>
 </resources>

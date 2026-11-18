@@ -110,6 +110,9 @@ class EzViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, AppPreferences())
 
     private var terminalSession: TerminalSession? = null
+    private var terminalStarting = false
+    private var terminalOneShot = false
+    private val terminalPending = ArrayDeque<String>()
     private val history = dev.ezadb.core.TerminalHistory()
     private var demoInitialized = false
     private var lastLanguage: AppLanguage? = null
@@ -627,27 +630,41 @@ class EzViewModel(application: Application) : AndroidViewModel(application) {
             _state.update { it.copy(terminalRunning = true, terminalInteractive = false) }
             return
         }
-        if (terminalSession != null) return
-        val kadb = connection.current() ?: return
+        if (terminalSession != null || terminalStarting) return
+        val kadb = connection.current()
+        if (kadb == null) {
+            terminalPending.clear()
+            return
+        }
+        terminalStarting = true
         appendTerminal(TerminalLine(str(R.string.terminal_connecting), TerminalKind.SYSTEM))
-        val session = TerminalSession(
-            kadb = kadb,
-            context = getApplication(),
-            scope = viewModelScope,
-            onLine = { line -> appendTerminal(line) },
-            onClosed = { reason ->
-                terminalSession = null
-                _state.update { it.copy(terminalRunning = false) }
-                appendTerminal(TerminalLine(reason ?: str(R.string.terminal_closed), TerminalKind.SYSTEM))
-            },
-        )
-        runCatching {
-            session.start()
-            terminalSession = session
-            _state.update { it.copy(terminalRunning = true, terminalInteractive = session.interactive) }
-            if (session.interactive) session.sendLine("stty -echo")
-        }.onFailure { error ->
-            appendTerminal(TerminalLine(str(R.string.terminal_open_error, err(error)), TerminalKind.STDERR))
+        viewModelScope.launch {
+            val session = TerminalSession(
+                kadb = kadb,
+                context = getApplication(),
+                scope = viewModelScope,
+                onLine = { line -> appendTerminal(line) },
+                onClosed = { reason ->
+                    terminalSession = null
+                    _state.update { it.copy(terminalRunning = false) }
+                    appendTerminal(TerminalLine(reason ?: str(R.string.terminal_closed), TerminalKind.SYSTEM))
+                },
+            )
+            val started = withContext(Dispatchers.IO) { runCatching { session.start() } }
+            terminalStarting = false
+            started.onSuccess { note ->
+                terminalSession = session
+                terminalOneShot = false
+                _state.update { it.copy(terminalRunning = true, terminalInteractive = session.interactive) }
+                note?.let { appendTerminal(TerminalLine(it, TerminalKind.SYSTEM)) }
+            }.onFailure { error ->
+                // No streaming shell on this device: each command runs through the same
+                // one-shot path the Overview uses, so the terminal still works.
+                terminalOneShot = true
+                _state.update { it.copy(terminalRunning = true, terminalInteractive = false) }
+                appendTerminal(TerminalLine(str(R.string.terminal_command_fallback, err(error)), TerminalKind.SYSTEM))
+            }
+            flushTerminalPending()
         }
     }
 
@@ -666,17 +683,45 @@ class EzViewModel(application: Application) : AndroidViewModel(application) {
             if (!result.success) appendTerminal(TerminalLine(str(R.string.terminal_exit_code, result.exitCode), TerminalKind.EXIT))
             return
         }
-        val session = terminalSession
-        if (session == null) {
-            ensureTerminal()
-            viewModelScope.launch {
-                kotlinx.coroutines.delay(300)
-                terminalSession?.sendLine(trimmed)
-            }
+        if (terminalSession != null || terminalOneShot) {
+            dispatchTerminal(trimmed)
             return
         }
-        runCatching { session.sendLine(trimmed) }
-            .onFailure { error -> appendTerminal(TerminalLine(str(R.string.terminal_send_error, err(error)), TerminalKind.STDERR)) }
+        if (!_state.value.connected) {
+            appendTerminal(TerminalLine(str(R.string.terminal_closed), TerminalKind.SYSTEM))
+            return
+        }
+        // Still connecting: queue the command and run it as soon as the shell is ready.
+        terminalPending.addLast(trimmed)
+        ensureTerminal()
+    }
+
+    private fun dispatchTerminal(command: String) {
+        val session = terminalSession
+        if (session == null) {
+            runOneShot(command)
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { session.sendLine(command) }
+                .onFailure { error -> appendTerminal(TerminalLine(str(R.string.terminal_send_error, err(error)), TerminalKind.STDERR)) }
+        }
+    }
+
+    private fun flushTerminalPending() {
+        while (terminalPending.isNotEmpty()) dispatchTerminal(terminalPending.removeFirst())
+    }
+
+    private fun runOneShot(command: String) {
+        viewModelScope.launch {
+            runCatching { repo.shell(command) }
+                .onSuccess { result ->
+                    if (result.output.isNotBlank()) appendTerminal(TerminalLine(result.output.trimEnd('\n'), TerminalKind.STDOUT))
+                    if (result.error.isNotBlank()) appendTerminal(TerminalLine(result.error.trimEnd('\n'), TerminalKind.STDERR))
+                    if (!result.success) appendTerminal(TerminalLine(str(R.string.terminal_exit_code, result.exitCode), TerminalKind.EXIT))
+                }
+                .onFailure { error -> appendTerminal(TerminalLine(str(R.string.terminal_send_error, err(error)), TerminalKind.STDERR)) }
+        }
     }
 
     fun terminalHistoryPrevious(): String? {
@@ -698,6 +743,8 @@ class EzViewModel(application: Application) : AndroidViewModel(application) {
     fun closeTerminal() {
         terminalSession?.close()
         terminalSession = null
+        terminalOneShot = false
+        terminalPending.clear()
         _state.update { it.copy(terminalRunning = false) }
     }
 

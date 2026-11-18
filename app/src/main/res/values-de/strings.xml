@@ -462,4 +462,6 @@
     <string name="app_names_loading">App-Namen werden geladen…</string>
     <string name="app_names_fallback">Dieses Gerät blockiert den Namens-Helfer, daher werden Paketnamen angezeigt. Namen erscheinen, sobald sie bekannt sind.</string>
     <string name="file_binary_hint">Für diesen Dateityp gibt es keine eingebaute Ansicht. Laden Sie die Datei herunter, um sie mit einer anderen App zu öffnen.</string>
+    <string name="terminal_pty_fallback">Interaktives Terminal nicht verfügbar (%1$s), es wird eine einfache Shell verwendet</string>
+    <string name="terminal_command_fallback">Streaming-Shell nicht verfügbar (%1$s); jeder Befehl wird einzeln ausgeführt</string>
 </resources>

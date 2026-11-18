@@ -57,6 +57,8 @@ object AdbErrors {
         ) return context.getString(R.string.err_link_lost)
 
         val raw = chain.firstOrNull { !it.message.isNullOrBlank() }?.message?.trim()
-        return raw?.take(300) ?: context.getString(R.string.err_unknown)
+        if (raw != null) return raw.take(300)
+        // Message-less exceptions (bare stream closes, NPEs) would otherwise hide the cause.
+        return "${context.getString(R.string.err_unknown)} (${chain.first().javaClass.simpleName})"
     }
 }

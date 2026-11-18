@@ -462,4 +462,6 @@
     <string name="app_names_loading">Завантаження назв програм…</string>
     <string name="app_names_fallback">Пристрій блокує помічник назв, тому показано імена пакунків. Назви з\'являться, щойно стануть відомі.</string>
     <string name="file_binary_hint">Для цього типу файлу немає вбудованого переглядача. Завантажте його, щоб відкрити іншою програмою.</string>
+    <string name="terminal_pty_fallback">Інтерактивний термінал недоступний (%1$s), використовується звичайна оболонка</string>
+    <string name="terminal_command_fallback">Потокова оболонка недоступна (%1$s); команди виконуються окремо</string>
 </resources>
