@@ -1,0 +1,92 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main, "arena/**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0 platform-tools"
+
+      - name: Run core unit tests
+        id: tests
+        run: |
+          set +e
+          ./gradlew :core:test --no-daemon --stacktrace > tests.log 2>&1
+          code=$?
+          tail -n 120 tests.log
+          exit $code
+
+      - name: Build debug APK
+        id: build
+        run: |
+          set +e
+          ./gradlew :app:assembleDebug --no-daemon --stacktrace > build.log 2>&1
+          code=$?
+          if [ $code -eq 0 ]; then
+            python3 tools/verify_apk.py >> build.log 2>&1 || code=$?
+          fi
+          tail -n 200 build.log
+          exit $code
+
+      - name: Report build failure
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo '## Build failure'
+            echo
+            echo '### Compiler / task errors'
+            echo '```'
+            grep -E -A6 '^e:|error:|FAILED|What went wrong|Caused by|Unresolved reference|Type mismatch|Cannot access|None of the following' tests.log build.log 2>/dev/null | head -n 200 || true
+            echo '```'
+            echo
+            echo '### Log tail'
+            echo '```'
+            tail -n 60 tests.log 2>/dev/null || true
+            tail -n 40 build.log 2>/dev/null || true
+            echo '```'
+          } > failure.md
+          jq -Rs '{body: .}' failure.md \
+            | gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/comments" --input -
+
+      - name: Upload APK
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: EzADB-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Publish debug prerelease
+        if: success() && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.2.0-debug >/dev/null 2>&1 || \
+            gh release create v1.2.0-debug --prerelease \
+              --title "EzADB 1.2.0 debug" \
+              --notes "Автоматическая debug-сборка EzADB. APK не подписан релизным ключом; устанавливайте только на свои устройства."
+          gh release upload v1.2.0-debug app/build/outputs/apk/debug/app-debug.apk --clobber
